@@ -1,9 +1,10 @@
 import streamlit as st
 import ai_tools
 import os
+import pandas as pd
 st.set_page_config(page_title="智能文件聊天室", page_icon="💬")
 st.title("智能文件聊天室")
-st.info("请先上传一个 .txt 文件，然后在下方和我聊天吧")
+st.info("欢迎来到知识问答游戏,上传你的知识库,然后提出问题来考考我吧！")
 if"messages"not in st.session_state:
     st.session_state.messages=[]
 with st.sidebar:
@@ -13,6 +14,18 @@ with st.sidebar:
     if st.button("清空聊天记录"):
         st.session_state.messages=[]
         st.rerun()
+    csv_text = "role,content\n"
+    for x in st.session_state.messages:
+        role = x['role']
+        content = x['content']
+        csv_text += f'"{role}","{content}"\n'
+    if len(st.session_state.messages) > 0:
+        st.download_button(
+            label="下载记录(CSV)",
+            data=csv_text.encode('utf-8'), 
+            file_name="chat_messages.csv",
+            mime="text/csv"
+        )
 if uploaded_file is not None:
     st.session_state.file_content=uploaded_file.read().decode("utf-8")
     st.success("文件已加载到记忆！")
@@ -35,18 +48,9 @@ if prompt :=st.chat_input("问我关于文件的问题..."):
                 请结合前面聊天记录理解用户的问题(比如"他/她/它"指代是什么).
                 如果你在背景知识里找不到答案，请直接回答“文档中没有提到”，绝不允许自己编造。
                 【背景知识】：
-                {st.session_state.file_content}         
-                请用 json 格式输出，包含 "answer" 字段。
+                {st.session_state.file_content}
                 """
                 recent_history=st.session_state.messages[-6:]
-                data = ai_tools.ask_ai(final_prompt,history=recent_history)
-                if "error" in data:
-                    response=f"出错了：{data['error']}"
-                else:
-                    raw_answer=data.get('answer',"")
-                    if not raw_answer or raw_answer.strip()=="":
-                        response="文档中没有提到,或者我理解不了这个代词..."
-                    else:
-                        response=raw_answer
-                st.markdown(response)
-                st.session_state.messages.append({"role":"assistant","content":response})
+                stream = ai_tools.ask_ai_stream(final_prompt,history=recent_history)
+                full_response=st.write_stream(stream)
+                st.session_state.messages.append({"role":"assistant","content":full_response})
