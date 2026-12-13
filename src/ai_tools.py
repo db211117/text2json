@@ -7,7 +7,7 @@ client = OpenAI(
     api_key=os.getenv("OPENAI_API_KEY"), 
     base_url=os.getenv("BASE_URL")
 )
-def ask_ai(prompt_text,history=None):
+def ask_ai_stream(prompt_text,history=None):
     if history is None:
         history=[]
     try:
@@ -15,15 +15,10 @@ def ask_ai(prompt_text,history=None):
         resp = client.chat.completions.create(
             model="deepseek-chat",
             messages=messages_payload,
-            response_format={"type": "json_object"},
-            temperature=0
+            stream=True
         )
-        ai_reply= resp.choices[0].message.content
-        try:
-            data=json.loads(ai_reply)
-        except json.JSONDecodeError:
-            clean_text=ai_reply.replace("```json","").replace("```","").strip()
-            data={"answer":clean_text}
-        return data
+        for chunk in resp:
+            if chunk.choices[0].delta.content is not None:
+                yield chunk.choices[0].delta.content
     except Exception as e:
-        return {"error": str(e)}
+        yield f"出错了:{e}"
