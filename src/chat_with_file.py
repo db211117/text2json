@@ -2,11 +2,16 @@ import streamlit as st
 import ai_tools
 import os
 import pandas as pd
+import rag_utils
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+if "file_content" not in st.session_state:
+    st.session_state.file_content = ""
+if "chunks" not in st.session_state:
+    st.session_state.chunks = []
 st.set_page_config(page_title="智能文件聊天室", page_icon="💬")
 st.title("智能文件聊天室")
 st.info("欢迎来到知识问答游戏,上传你的知识库,然后提出问题来考考我吧！")
-if"messages"not in st.session_state:
-    st.session_state.messages=[]
 with st.sidebar:
     st.header("知识库")
     uploaded_file = st.file_uploader("上传txt文件", type=["txt"])
@@ -27,8 +32,10 @@ with st.sidebar:
             mime="text/csv"
         )
 if uploaded_file is not None:
-    st.session_state.file_content=uploaded_file.read().decode("utf-8")
-    st.success("文件已加载到记忆！")
+    full_text=uploaded_file.read().decode("utf-8")
+    st.session_state.file_content=full_text
+    st.session_state.chunks=rag_utils.chunk_text(full_text)
+    st.success(f"文件已加载，共切成{len(st.session_state.chunks)}个小方块！")
 else:
     st.session_state.file_content=""
 for message in st.session_state.messages:
@@ -43,12 +50,15 @@ if prompt :=st.chat_input("问我关于文件的问题..."):
             st.markdown(prompt)
         with st.chat_message("assistant"):
             with st.spinner("思考中..."):
-                final_prompt= f"""
-                你是一个文档阅读助手。请严格根据下面提供的【背景知识】来回答【用户问题】。
-                请结合前面聊天记录理解用户的问题(比如"他/她/它"指代是什么).
-                如果你在背景知识里找不到答案，请直接回答“文档中没有提到”，绝不允许自己编造。
-                【背景知识】：
-                {st.session_state.file_content}
+                related=rag_utils.retrieve_chunks(prompt,st.session_state.chunks,top_k=2)
+                related_text="\n---\n".join(related)
+                final_prompt = f"""
+                你是一个文档阅读助手。请严格基于下面提供的参考资料回答用户问题。
+                【重要要求】：回答时直接自然地说出答案，绝对不要在回答开头或结尾出现“根据背景知识”、“根据文档”、“根据参考资料”等字样。
+                请结合前面聊天记录理解用户的问题（比如“他/她/它”指代的是什么）。
+                如果参考资料里找不到答案，请直接回答“文档中没有提到”，绝不允许自己编造。
+                【参考资料】
+                {related_text}
                 """
                 recent_history=st.session_state.messages[-6:]
                 stream = ai_tools.ask_ai_stream(final_prompt,history=recent_history)
