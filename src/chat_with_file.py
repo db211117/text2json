@@ -52,6 +52,8 @@ if prompt :=st.chat_input("问我关于文件的问题..."):
             with st.spinner("思考中..."):
                 related=rag_utils.retrieve_chunks(prompt,st.session_state.chunks,top_k=2)
                 related_text="\n---\n".join(related)
+                with st.expander("查看本次检索命中的知识块"):
+                    st.text(related_text)
                 final_prompt = f"""
                 你是一个文档阅读助手。请严格基于下面提供的参考资料回答用户问题。
                 【重要要求】：回答时直接自然地说出答案，绝对不要在回答开头或结尾出现“根据背景知识”、“根据文档”、“根据参考资料”等字样。
