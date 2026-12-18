@@ -20,10 +20,20 @@ def retrieve_chunks(question,chunks,top_k=2):
     用最简单的字符重合度,找出核问题最相关的top_k个段落。
     """
     scored_chunks=[]
-    question_chars=set(question.replace(" ","").replace("\n",""))
+    stop_words=set("的了吗呢啊吧呀是我你她他它们这那什么怎么如何请问一下")
+    clean_q="".join(
+        ch for ch in question.replace(" ","").replace("\n","")
+        if ch not in stop_words and ch not in"，。、！？：；,.!?"
+    )
+    question_terms=set()
+    if len(clean_q)>=2:
+        for i in range(len(clean_q)-1):
+            question_terms.add(clean_q[i:i+2])
+    else:
+        question_terms=set(clean_q)
     for chunk in chunks:
-        score=sum(1 for ch in question_chars if ch in chunk)
+        score=sum(1 for term in question_terms if term in chunk)
         scored_chunks.append((score,chunk))
     scored_chunks.sort(key=lambda x:x[0],reverse=True)
-    best_chunks=[chunk for score,chunk in scored_chunks[:top_k]]
+    best_chunks=[chunk for score,chunk in scored_chunks[:top_k]if score>0]
     return best_chunks
