@@ -14,7 +14,7 @@ st.title("智能文件聊天室")
 st.info("欢迎来到知识问答游戏,上传你的知识库,然后提出问题来考考我吧！")
 with st.sidebar:
     st.header("知识库")
-    uploaded_file = st.file_uploader("上传txt文件", type=["txt"])
+    uploaded_file = st.file_uploader("上传txt或pdf文件", type=["txt","pdf"])
     st.divider()
     if st.button("清空聊天记录"):
         st.session_state.messages=[]
@@ -32,7 +32,7 @@ with st.sidebar:
             mime="text/csv"
         )
 if uploaded_file is not None:
-    full_text=uploaded_file.read().decode("utf-8")
+    full_text=rag_utils.extract_text(uploaded_file)
     st.session_state.file_content=full_text
     st.session_state.chunks=rag_utils.chunk_text(full_text)
     st.success(f"文件已加载，共切成{len(st.session_state.chunks)}个小方块！")
