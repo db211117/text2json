@@ -1,3 +1,24 @@
+import io
+from pypdf import PdfReader
+def extract_text(uploaded_file):
+    """
+    接受Streamlit上传的文件对象,返回纯文本字符串。
+    支持.txt和.pdf
+    """
+    if uploaded_file.name.endswith(".txt"):
+        full_text=uploaded_file.read().decode("utf-8")
+        return full_text
+    elif uploaded_file.name.endswith(".pdf"):
+        raw_bytes=uploaded_file.read()
+        reader=PdfReader(io.BytesIO(raw_bytes))
+        pages_text=[]
+        for page in reader.pages:
+            text=page.extract_text()or""
+            pages_text.append(text)
+        concat="\n---\n".join(pages_text)
+        return concat
+    else:
+        return ""
 def chunk_text(text,chunk_size=100,overlap=20):
     """
     把长文本切成一段一段。
