@@ -36,7 +36,7 @@ def chunk_text(text,chunk_size=100,overlap=20):
         if start<0:
             start=0
     return chunks
-def retrieve_chunks(question,chunks,top_k=2):
+def retrieve_chunks_with_scores(question,chunks,top_k=2):
     """
     用最简单的字符重合度,找出核问题最相关的top_k个段落。
     """
@@ -46,15 +46,15 @@ def retrieve_chunks(question,chunks,top_k=2):
         ch for ch in question.replace(" ","").replace("\n","")
         if ch not in stop_words and ch not in"，。、！？：；,.!?"
     )
-    question_terms=set()
+    question_terms=set() 
     if len(clean_q)>=2:
         for i in range(len(clean_q)-1):
             question_terms.add(clean_q[i:i+2])
     else:
-        question_terms=set(clean_q)
-    for chunk in chunks:
+        question_terms=set(clean_q)  
+    for i,chunk in enumerate(chunks):
         score=sum(1 for term in question_terms if term in chunk)
-        scored_chunks.append((score,chunk))
-    scored_chunks.sort(key=lambda x:x[0],reverse=True)
-    best_chunks=[chunk for score,chunk in scored_chunks[:top_k]if score>0]
+        scored_chunks.append((score,i,chunk)) 
+        scored_chunks.sort(key=lambda x:x[0],reverse=True)
+    best_chunks=[(score,i,chunk) for score,i,chunk in scored_chunks if score>0][:top_k]
     return best_chunks
