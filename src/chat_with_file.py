@@ -50,19 +50,33 @@ if prompt :=st.chat_input("问我关于文件的问题..."):
             st.markdown(prompt)
         with st.chat_message("assistant"):
             with st.spinner("思考中..."):
-                related=rag_utils.retrieve_chunks(prompt,st.session_state.chunks,top_k=2)
-                related_text="\n---\n".join(related)
-                with st.expander("查看本次检索命中的知识块"):
-                    st.text(related_text)
-                final_prompt = f"""
-                你是一个文档阅读助手。请严格基于下面提供的参考资料回答用户问题。
-                【重要要求】：回答时直接自然地说出答案，绝对不要在回答开头或结尾出现“根据背景知识”、“根据文档”、“根据参考资料”等字样。
-                请结合前面聊天记录理解用户的问题（比如“他/她/它”指代的是什么）。
-                如果参考资料里找不到答案，请直接回答“文档中没有提到”，绝不允许自己编造。
-                【参考资料】
-                {related_text}
-                """
-                recent_history=st.session_state.messages[-6:]
-                stream = ai_tools.ask_ai_stream(final_prompt,history=recent_history)
-                full_response=st.write_stream(stream)
-                st.session_state.messages.append({"role":"assistant","content":full_response})
+                hits = rag_utils.retrieve_chunks_with_scores(prompt, st.session_state.chunks, top_k=2)
+
+                if not hits:
+                    full_response = "文档中没有提到。"
+                    st.markdown(full_response)
+
+                    with st.expander("查看本次检索命中的知识块"):
+                        st.text("未命中任何知识块")
+                else:
+                    related_text = "\n---\n".join(chunk for score, i, chunk in hits)
+
+                    final_prompt = f"""
+                    你是一个文档阅读助手。请严格基于下面提供的参考资料回答用户问题。
+                    【重要要求】：回答时直接自然地说出答案，绝对不要在回答开头或结尾出现“根据背景知识”、“根据文档”、“根据参考资料”等字样。
+                    请结合前面聊天记录理解用户的问题（比如“他/她/它”指代的是什么）。
+                    如果参考资料里找不到答案，请直接回答“文档中没有提到”，绝不允许自己编造。
+                    【参考资料】
+                    {related_text}
+                    """
+
+                    recent_history = st.session_state.messages[-6:]
+                    stream = ai_tools.ask_ai_stream(final_prompt, history=recent_history)
+                    full_response = st.write_stream(stream)
+
+                    with st.expander("查看本次检索命中的知识块"):
+                        for score, i, chunk in hits:
+                            st.text(f"[块#{i}|得分{score}]")
+                            st.text(chunk)
+                            st.text("-" * 30)
+        st.session_state.messages.append({"role": "assistant", "content": full_response})
