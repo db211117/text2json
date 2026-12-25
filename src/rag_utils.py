@@ -1,5 +1,35 @@
+import os
+import numpy as np
+from dotenv import load_dotenv
+from openai import OpenAI
 import io
 from pypdf import PdfReader
+load_dotenv()
+client_sf = OpenAI(
+    api_key=os.getenv("SILICONFLOW_API_KEY"),
+    base_url="https://api.siliconflow.cn/v1"
+)
+def cosine_similarity(a,b):
+    a=np.array(a)
+    b=np.array(b)
+    numerator=np.dot(a,b)
+    denominator=np.linalg.norm(a)*np.linalg.norm(b)
+    return float(numerator/denominator)
+def retrieve_chunks_vector(question,chunks,chunk_vectors,top_k=2):
+    q_vec=embed_text(question)
+    scored_chunks=[]
+    for i,(chunk,vec) in enumerate(zip(chunks,chunk_vectors)):
+        score=cosine_similarity(q_vec,vec)
+        scored_chunks.append((score,i,chunk))
+        scored_chunks.sort(key=lambda x:x[0],reverse=True)
+    best_chunks=[(score,i,chunk) for score,i,chunk in scored_chunks][:top_k]
+    return best_chunks
+def embed_text(text):
+    resp = client_sf.embeddings.create(
+        model="BAAI/bge-m3",
+        input=text
+    )
+    return resp.data[0].embedding
 def extract_text(uploaded_file):
     """
     接受Streamlit上传的文件对象,返回纯文本字符串。
